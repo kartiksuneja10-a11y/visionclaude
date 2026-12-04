@@ -39,6 +39,7 @@ class SessionViewModel: ObservableObject {
     }
     @Published var frameSourceStatus: FrameSourceStatus = .disconnected
     @Published var rayBanFrame: UIImage?
+    @Published var aiBudsFrame: UIImage?
 
     // Mode system
     @Published var modeManager = ModeManager()
@@ -51,6 +52,7 @@ class SessionViewModel: ObservableObject {
     let speechManager = SpeechManager()
     let cameraManager = CameraManager()
     let rayBanManager = RayBanManager()
+    let aiBudsManager = AIBudsManager()
     private var cancellables = Set<AnyCancellable>()
 
     init(config: ClaudeConfig = ClaudeConfig.load()) {
@@ -75,6 +77,20 @@ class SessionViewModel: ObservableObject {
             .receive(on: RunLoop.main)
             .sink { [weak self] status in
                 guard let self, self.activeFrameSource == .rayBan else { return }
+                self.frameSourceStatus = status
+            }
+            .store(in: &cancellables)
+
+        // Forward AI Buds frames for SwiftUI reactivity
+        aiBudsManager.$latestImage
+            .receive(on: RunLoop.main)
+            .assign(to: &$aiBudsFrame)
+
+        // Forward AI Buds connection status
+        aiBudsManager.$connectionStatus
+            .receive(on: RunLoop.main)
+            .sink { [weak self] status in
+                guard let self, self.activeFrameSource == .aiBuds else { return }
                 self.frameSourceStatus = status
             }
             .store(in: &cancellables)
@@ -210,6 +226,7 @@ class SessionViewModel: ObservableObject {
         speechManager.stopSpeaking()
         cameraManager.stop()
         rayBanManager.stop()
+        aiBudsManager.stop()
         bridge.disconnect()
         frameSourceStatus = .disconnected
         state = .disconnected
@@ -219,11 +236,16 @@ class SessionViewModel: ObservableObject {
         await rayBanManager.register()
     }
 
+    func connectAIBuds() {
+        aiBudsManager.scanAndConnect()
+    }
+
     // MARK: - Frame Source
 
     private func switchFrameSource() {
         cameraManager.stop()
         rayBanManager.stop()
+        aiBudsManager.stop()
 
         if activeFrameSource == .rayBan {
             // Reconfigure audio session for Bluetooth, then route mic
@@ -254,6 +276,9 @@ class SessionViewModel: ObservableObject {
             case .rayBan:
                 rayBanManager.configure(frameInterval: config.videoFrameInterval, jpegQuality: config.videoJPEGQuality)
                 try rayBanManager.start()
+            case .aiBuds:
+                aiBudsManager.configure(frameInterval: config.videoFrameInterval, jpegQuality: config.videoJPEGQuality)
+                try aiBudsManager.start()
             }
             errorMessage = nil
         } catch {
@@ -349,6 +374,9 @@ class SessionViewModel: ObservableObject {
         case .rayBan:
             image = rayBanManager.consumeFrame()
             source = "rayban"
+        case .aiBuds:
+            image = aiBudsManager.consumeFrame()
+            source = "aibuds"
         }
 
         if bridge.mode == .channel {

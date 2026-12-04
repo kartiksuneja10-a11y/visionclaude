@@ -1,0 +1,95 @@
+name: Build unsigned IPA (for SideStore/AltStore/Sideloadly)
+
+# Builds a completely UNSIGNED .ipa of VisionClaude on GitHub's free macOS runners.
+# No Apple Developer account, certificates, or provisioning profiles needed for this
+# step. SideStore / AltStore / Sideloadly sign it afterward on your iPhone using your
+# own free Apple ID (signatures last 7 days and SideStore auto-refreshes them).
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch: {}
+
+jobs:
+  build:
+    runs-on: macos-latest # macOS + Xcode 26.x preinstalled
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: ClaudeVision/ios
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Xcode version
+        run: xcodebuild -version
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate Xcode project
+        run: xcodegen generate
+
+      - name: Install CocoaPods dependencies (AI Buds SDK)
+        run: pod install --repo-update
+
+      - name: Build (unsigned)
+        run: |
+          mkdir -p build
+          set +e
+          xcodebuild \
+            -workspace ClaudeVision.xcworkspace \
+            -scheme ClaudeVision \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination "generic/platform=iOS" \
+            -derivedDataPath build/DerivedData \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGN_ENTITLEMENTS="" \
+            AD_HOC_CODE_SIGNING_ALLOWED=YES \
+            COMPILER_INDEX_STORE_ENABLE=NO \
+            build > build/xcodebuild.log 2>&1
+          STATUS=$?
+          set -e
+          echo "xcodebuild exit status: $STATUS"
+          if [ $STATUS -ne 0 ]; then
+            echo "---- Errors (full log is in the build-log artifact) ----"
+            grep -E "error:|\*\* BUILD FAILED|The following build commands failed" build/xcodebuild.log | sort -u | head -80 || true
+            exit $STATUS
+          fi
+          tail -n 5 build/xcodebuild.log
+
+      - name: Package unsigned IPA
+        run: |
+          APP_PATH=$(find build/DerivedData/Build/Products -maxdepth 2 -name "*.app" -type d | head -n1)
+          if [ -z "$APP_PATH" ]; then
+            echo "No .app bundle found in build products"
+            find build/DerivedData/Build/Products -maxdepth 2
+            exit 1
+          fi
+          echo "Found app: $APP_PATH"
+          lipo -info "$APP_PATH/ClaudeVision" || true
+
+          rm -rf build/Payload
+          mkdir -p build/Payload
+          cp -R "$APP_PATH" build/Payload/
+          (cd build && zip -qry ClaudeVision-unsigned.ipa Payload && rm -rf Payload)
+          echo "Built build/ClaudeVision-unsigned.ipa"
+
+      - name: Upload IPA artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ClaudeVision-unsigned-ipa
+          path: ClaudeVision/ios/build/ClaudeVision-unsigned.ipa
+          retention-days: 14
+          if-no-files-found: error
+
+      - name: Upload build log (on failure)
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ClaudeVision-build-log
+          path: ClaudeVision/ios/build/xcodebuild.log
+          retention-days: 7
+          if-no-files-found: ignore

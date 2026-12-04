@@ -1,0 +1,74 @@
+workflows:
+  ios-workflow:
+    name: VisionClaude iOS (AI Buds build)
+    environment:
+      groups:
+        # Create these in Codemagic UI: Team settings -> Environment variable groups
+        - app_store_credentials   # APP_STORE_CONNECT_ISSUER_ID, APP_STORE_CONNECT_KEY_IDENTIFIER, APP_STORE_CONNECT_PRIVATE_KEY
+        - certificate_credentials # CERTIFICATE_PRIVATE_KEY (only needed if you supply your own .p12 instead of letting fetch-signing-files create one)
+      vars:
+        XCODE_WORKSPACE: "ClaudeVision.xcworkspace"
+        XCODE_SCHEME: "ClaudeVision"
+        BUNDLE_ID: "com.claudevision.app"
+        APP_STORE_APPLE_ID: 0 # <-- replace with the numeric Apple ID from App Store Connect > App > General > App Information, once the app record exists
+      xcode: latest # pin to a specific version (e.g. 26.0) once you've confirmed a build works, to avoid surprise toolchain bumps
+      cocoapods: default
+
+    triggering:
+      events:
+        - push
+      branch_patterns:
+        - pattern: 'main'
+          include: true
+          source: true
+
+    scripts:
+      - name: Generate Xcode project with XcodeGen
+        script: |
+          cd "$CM_BUILD_DIR/ClaudeVision/ios"
+          brew install xcodegen || true
+          xcodegen generate
+
+      - name: Install CocoaPods dependencies (AIBuds SDK)
+        script: |
+          cd "$CM_BUILD_DIR/ClaudeVision/ios"
+          pod install
+
+      - name: Set up keychain for code signing
+        script: |
+          keychain initialize
+
+      - name: Fetch signing files from App Store Connect
+        script: |
+          app-store-connect fetch-signing-files "$BUNDLE_ID" --type IOS_APP_STORE --create
+
+      - name: Add certificates to keychain
+        script: |
+          keychain add-certificates
+
+      - name: Apply signing settings to the generated Xcode project
+        script: |
+          cd "$CM_BUILD_DIR/ClaudeVision/ios"
+          xcode-project use-profiles
+
+      - name: Increment build number from latest TestFlight build
+        script: |
+          cd "$CM_BUILD_DIR/ClaudeVision/ios"
+          LATEST=$(app-store-connect get-latest-testflight-build-number "$APP_STORE_APPLE_ID" || echo 0)
+          agvtool new-version -all $((LATEST + 1))
+
+      - name: Build signed IPA
+        script: |
+          cd "$CM_BUILD_DIR/ClaudeVision/ios"
+          xcode-project build-ipa --workspace "$XCODE_WORKSPACE" --scheme "$XCODE_SCHEME"
+
+    artifacts:
+      - ClaudeVision/ios/build/ios/ipa/*.ipa
+      - $HOME/Library/Developer/Xcode/DerivedData/**/Build/**/*.dSYM
+
+    publishing:
+      app_store_connect:
+        api_key: $APP_STORE_CONNECT_PRIVATE_KEY
+        key_id: $APP_STORE_CONNECT_KEY_IDENTIFIER
+        issuer_id: $APP_STORE_CONNECT_ISSUER_ID
+        submit_to_testflight: true

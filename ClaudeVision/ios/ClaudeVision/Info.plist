@@ -33,7 +33,7 @@
 		<string>_http._tcp</string>
 	</array>
 	<key>NSBluetoothAlwaysUsageDescription</key>
-	<string>VisionClaude uses Bluetooth to connect to Meta Ray-Ban Smart Glasses.</string>
+	<string>VisionClaude uses Bluetooth to connect to Meta Ray-Ban or AI Buds Smart Glasses.</string>
 	<key>CFBundleURLTypes</key>
 	<array>
 		<dict>
@@ -68,7 +68,7 @@
 		<string>UIInterfaceOrientationPortrait</string>
 	</array>
 	<key>NSBluetoothPeripheralUsageDescription</key>
-	<string>VisionClaude uses Bluetooth to receive audio from Meta Ray-Ban Smart Glasses.</string>
+	<string>VisionClaude uses Bluetooth to receive audio and video from Meta Ray-Ban or AI Buds Smart Glasses.</string>
 	<key>NSAppTransportSecurity</key>
 	<dict>
 		<key>NSAllowsLocalNetworking</key>

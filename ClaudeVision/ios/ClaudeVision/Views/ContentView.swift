@@ -124,9 +124,11 @@ struct ContentView: View {
                 isConnected: viewModel.isConnected,
                 frameSourceStatus: viewModel.frameSourceStatus,
                 rayBanManager: viewModel.rayBanManager,
+                aiBudsManager: viewModel.aiBudsManager,
                 modeManager: viewModel.modeManager,
                 onConnect: { Task { await viewModel.connect() } },
-                onConnectGlasses: { Task { await viewModel.connectGlasses() } }
+                onConnectGlasses: { Task { await viewModel.connectGlasses() } },
+                onConnectAIBuds: { viewModel.connectAIBuds() }
             )
         }
         .onTapGesture {
@@ -159,10 +161,15 @@ struct ContentView: View {
         if viewModel.activeFrameSource == .iPhone {
             CameraPreviewView(session: viewModel.cameraManager.captureSession)
         } else {
+            let glassesFrame = viewModel.activeFrameSource == .aiBuds ? viewModel.aiBudsFrame : viewModel.rayBanFrame
             ZStack {
-                RayBanVideoView(rayBanManager: viewModel.rayBanManager)
+                if viewModel.activeFrameSource == .aiBuds {
+                    AIBudsVideoView(aiBudsManager: viewModel.aiBudsManager)
+                } else {
+                    RayBanVideoView(rayBanManager: viewModel.rayBanManager)
+                }
 
-                if viewModel.rayBanFrame == nil {
+                if glassesFrame == nil {
                     Color.black
                     VStack(spacing: 16) {
                         Image(systemName: "eyeglasses")
@@ -560,7 +567,9 @@ struct ContentView: View {
             // Source toggle
             Button {
                 triggerHaptic(.light)
-                viewModel.activeFrameSource = viewModel.activeFrameSource == .iPhone ? .rayBan : .iPhone
+                let all = FrameSourceType.allCases
+                let currentIndex = all.firstIndex(of: viewModel.activeFrameSource) ?? 0
+                viewModel.activeFrameSource = all[(currentIndex + 1) % all.count]
             } label: {
                 VStack(spacing: 4) {
                     Image(systemName: viewModel.activeFrameSource.icon)
@@ -732,6 +741,69 @@ struct RayBanVideoView: UIViewRepresentable {
         @objc private func updateFrame() {
             guard let manager else { return }
             // Read latestImage directly — UIKit image view swap is near-zero cost
+            Task { @MainActor in
+                if let image = manager.latestImage {
+                    self.imageView.image = image
+                }
+            }
+        }
+
+        override func removeFromSuperview() {
+            displayLink?.invalidate()
+            displayLink = nil
+            super.removeFromSuperview()
+        }
+    }
+}
+
+// MARK: - AI Buds Video Feed (high-performance UIImageView renderer)
+
+struct AIBudsVideoView: UIViewRepresentable {
+    let aiBudsManager: AIBudsManager
+
+    func makeUIView(context: Context) -> AIBudsVideoUIView {
+        let view = AIBudsVideoUIView()
+        view.manager = aiBudsManager
+        return view
+    }
+
+    func updateUIView(_ uiView: AIBudsVideoUIView, context: Context) {
+        // Manager reference stays the same — frames push via observation
+    }
+
+    class AIBudsVideoUIView: UIView {
+        private let imageView = UIImageView()
+        private var displayLink: CADisplayLink?
+        weak var manager: AIBudsManager? {
+            didSet { startDisplayLink() }
+        }
+
+        override init(frame: CGRect) {
+            super.init(frame: frame)
+            backgroundColor = .black
+            imageView.contentMode = .scaleAspectFill
+            imageView.clipsToBounds = true
+            addSubview(imageView)
+        }
+
+        required init?(coder: NSCoder) {
+            fatalError("init(coder:) has not been implemented")
+        }
+
+        override func layoutSubviews() {
+            super.layoutSubviews()
+            imageView.frame = bounds
+        }
+
+        private func startDisplayLink() {
+            displayLink?.invalidate()
+            displayLink = CADisplayLink(target: self, selector: #selector(updateFrame))
+            displayLink?.preferredFrameRateRange = CAFrameRateRange(minimum: 24, maximum: 60, preferred: 30)
+            displayLink?.add(to: .main, forMode: .common)
+        }
+
+        @objc private func updateFrame() {
+            guard let manager else { return }
             Task { @MainActor in
                 if let image = manager.latestImage {
                     self.imageView.image = image

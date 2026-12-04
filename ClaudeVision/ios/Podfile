@@ -1,0 +1,11 @@
+platform :ios, '17.0'
+use_frameworks!
+
+target 'ClaudeVision' do
+  # AI Buds SDK (TOPSTEP SMART) — generic BLE smart-glasses platform used by the
+  # "AIBuds" companion app and many white-label AI glasses. We only need the
+  # ABMate BLE connectivity module (pulls in Core/Foundation/Log automatically);
+  # it exposes `startJPEGImageLiveStreaming` for pulling raw camera frames.
+  # https://github.com/topstepsmart/AIBuds-SDK-iOS
+  pod 'AIBudsSDK/ABMate', :git => 'https://github.com/topstepsmart/AIBuds-SDK-iOS.git', :tag => '1.0.1-beta.23'
+end

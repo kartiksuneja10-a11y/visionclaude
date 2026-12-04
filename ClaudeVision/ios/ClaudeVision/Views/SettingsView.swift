@@ -6,9 +6,11 @@ struct SettingsView: View {
     let isConnected: Bool
     let frameSourceStatus: FrameSourceStatus
     let rayBanManager: RayBanManager
+    let aiBudsManager: AIBudsManager
     @ObservedObject var modeManager: ModeManager
     let onConnect: () -> Void
     let onConnectGlasses: () -> Void
+    let onConnectAIBuds: () -> Void
     @Environment(\.dismiss) private var dismiss
     @State private var testResult: String?
     @State private var isTesting = false
@@ -35,6 +37,9 @@ struct SettingsView: View {
 
                 // -- Meta Ray-Ban Glasses --
                 rayBanSection
+
+                // -- AI Buds Glasses --
+                aiBudsSection
 
                 // -- Voice & Speech --
                 voiceSection
@@ -446,6 +451,72 @@ struct SettingsView: View {
             } else {
                 Text("Pair your Meta Ray-Ban smart glasses to use their camera as a live video source.")
             }
+        }
+    }
+
+    // MARK: - AI Buds Section
+
+    private var aiBudsSection: some View {
+        Section {
+            // Device row
+            HStack(spacing: 14) {
+                ZStack {
+                    RoundedRectangle(cornerRadius: 8, style: .continuous)
+                        .fill(accentColor.opacity(0.15))
+                        .frame(width: 36, height: 36)
+                    Image(systemName: "eyeglasses")
+                        .font(.system(size: 18))
+                        .foregroundStyle(accentColor)
+                }
+
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(aiBudsManager.glassesName)
+                        .font(.body)
+                    if activeFrameSource == .aiBuds {
+                        Text("Stream: \(frameSourceStatus.label)")
+                            .font(.caption)
+                            .foregroundStyle(frameSourceStatus.isConnected ? .green : accentColor)
+                    }
+                }
+
+                Spacer()
+
+                if aiBudsManager.hasActiveDevice {
+                    HStack(spacing: 4) {
+                        Image(systemName: "checkmark.circle.fill")
+                            .foregroundStyle(.green)
+                        Text("Paired")
+                            .font(.caption)
+                            .foregroundStyle(.green)
+                    }
+                } else if aiBudsManager.isScanning {
+                    ProgressView()
+                        .scaleEffect(0.8)
+                }
+            }
+            .padding(.vertical, 2)
+
+            // Connect button
+            if !aiBudsManager.hasActiveDevice {
+                Button {
+                    UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+                    onConnectAIBuds()
+                } label: {
+                    HStack(spacing: 14) {
+                        settingIcon("link.circle.fill", color: accentColor)
+                        Text(aiBudsManager.isScanning ? "Scanning..." : "Connect Glasses")
+                            .foregroundStyle(.primary)
+                        Spacer()
+                    }
+                }
+                .disabled(aiBudsManager.isScanning)
+            }
+        } header: {
+            Label("AI Buds Glasses", systemImage: "eyeglasses")
+                .textCase(nil)
+                .font(.subheadline.weight(.semibold))
+        } footer: {
+            Text("Works with generic AI smart glasses built on the AIBuds platform (the \"AIBuds\" companion app). Make sure the glasses are powered on and nearby before connecting.")
         }
     }
 
