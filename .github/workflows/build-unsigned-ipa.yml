@@ -21,7 +21,10 @@ jobs:
       - uses: actions/checkout@v4
 
       - name: Xcode version
-        run: xcodebuild -version
+        run: |
+          xcodebuild -version
+          echo "--- installed Xcode apps ---"
+          ls -d /Applications/Xcode*.app 2>&1 || true
 
       - name: Install XcodeGen
         run: brew install xcodegen
