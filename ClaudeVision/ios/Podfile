@@ -9,3 +9,16 @@ target 'ClaudeVision' do
   # https://github.com/topstepsmart/AIBuds-SDK-iOS
   pod 'AIBudsSDK/ABMate', :git => 'https://github.com/topstepsmart/AIBuds-SDK-iOS.git', :tag => '1.0.1-beta.23'
 end
+
+post_install do |installer|
+  # Some transitive pods (e.g. libopus) declare an old minimum iOS version in their
+  # own podspec. Modern Xcode no longer ships the legacy `libarclite` compatibility
+  # library those low targets need, which fails the build with "SDK does not contain
+  # 'libarclite'". Force every pod target to the same modern deployment target as the
+  # app itself to avoid that path entirely.
+  installer.pods_project.targets.each do |target|
+    target.build_configurations.each do |config|
+      config.build_settings['IPHONEOS_DEPLOYMENT_TARGET'] = '17.0'
+    end
+  end
+end
