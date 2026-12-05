@@ -23,8 +23,11 @@ jobs:
       - name: Xcode version
         run: |
           xcodebuild -version
-          echo "--- installed Xcode apps ---"
-          ls -d /Applications/Xcode*.app 2>&1 || true
+          echo "--- swift version per installed Xcode ---"
+          for app in /Applications/Xcode_*.app; do
+            echo "== $app =="
+            "$app/Contents/Developer/usr/bin/swift" --version 2>&1 | head -2
+          done
 
       - name: Install XcodeGen
         run: brew install xcodegen
