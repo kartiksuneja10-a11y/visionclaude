@@ -26,7 +26,8 @@ jobs:
           echo "--- swift version per installed Xcode ---"
           for app in /Applications/Xcode_*.app; do
             echo "== $app =="
-            "$app/Contents/Developer/usr/bin/swift" --version 2>&1 | head -2
+            DEVELOPER_DIR="$app/Contents/Developer" xcrun swift --version 2>&1 | head -3
+            echo "exit: $?"
           done
 
       - name: Install XcodeGen
