@@ -24,6 +24,11 @@ jobs:
         run: |
           xcodebuild -version
           xcrun swift --version
+          echo "--- swift version per installed Xcode ---"
+          for app in /Applications/Xcode_*.app; do
+            echo "== $app =="
+            DEVELOPER_DIR="$app/Contents/Developer" xcrun swift --version 2>&1 | head -3
+          done
 
       - name: Install XcodeGen
         run: brew install xcodegen
