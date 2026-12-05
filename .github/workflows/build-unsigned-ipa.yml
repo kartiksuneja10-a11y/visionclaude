@@ -20,15 +20,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Xcode version
+      - name: Select Xcode 27.2 (matches AIBudsSDK's build toolchain: swiftlang-6.4.2.1.9)
         run: |
+          sudo xcode-select -s /Applications/Xcode_27.2.app
           xcodebuild -version
           xcrun swift --version
-          echo "--- swift version per installed Xcode ---"
-          for app in /Applications/Xcode_*.app; do
-            echo "== $app =="
-            DEVELOPER_DIR="$app/Contents/Developer" xcrun swift --version 2>&1 | head -3
-          done
 
       - name: Install XcodeGen
         run: brew install xcodegen
