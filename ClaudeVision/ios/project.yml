@@ -11,6 +11,10 @@ targets:
     platform: iOS
     sources:
       - ClaudeVision
+    dependencies:
+      # GCDWebServer (pulled in transitively by AIBudsSDK/ABMate) calls legacy
+      # UTType C functions that live here; it doesn't declare the link itself.
+      - sdk: MobileCoreServices.framework
     settings:
       base:
         INFOPLIST_FILE: ClaudeVision/Info.plist
