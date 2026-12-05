@@ -202,8 +202,7 @@ class AIBudsManager: NSObject, ObservableObject, FrameSource {
 
 extension AIBudsManager: DeviceDelegate {
     // These arrive from the SDK's internal BLE queue, not necessarily the main
-    // thread, so each is `nonisolated` and hops to the main actor explicitly
-    // (same defensive pattern RayBanManager uses for its SDK callbacks).
+    // thread, so each is `nonisolated` and hops to the main actor explicitly.
 
     nonisolated func didConnectedToDevice(_ device: any DeviceConvertible) {
         print("[AIBuds] Connected to \(device.name)")

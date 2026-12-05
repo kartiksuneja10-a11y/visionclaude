@@ -38,7 +38,6 @@ class SessionViewModel: ObservableObject {
         didSet { switchFrameSource() }
     }
     @Published var frameSourceStatus: FrameSourceStatus = .disconnected
-    @Published var rayBanFrame: UIImage?
     @Published var aiBudsFrame: UIImage?
 
     // Mode system
@@ -51,7 +50,6 @@ class SessionViewModel: ObservableObject {
     let bridge: ClaudeBridge
     let speechManager = SpeechManager()
     let cameraManager = CameraManager()
-    let rayBanManager = RayBanManager()
     let aiBudsManager = AIBudsManager()
     private var cancellables = Set<AnyCancellable>()
 
@@ -61,25 +59,10 @@ class SessionViewModel: ObservableObject {
         setupBindings()
         setupBridgeCallbacks()
         setupCodeDetection()
-        rayBanManager.startMonitoringRegistration()
         speechManager.configureElevenLabs(
             apiKey: config.elevenLabsAPIKey,
             voiceId: config.elevenLabsVoiceId
         )
-
-        // Forward Ray-Ban frames for SwiftUI reactivity
-        rayBanManager.$latestImage
-            .receive(on: RunLoop.main)
-            .assign(to: &$rayBanFrame)
-
-        // Forward Ray-Ban connection status
-        rayBanManager.$connectionStatus
-            .receive(on: RunLoop.main)
-            .sink { [weak self] status in
-                guard let self, self.activeFrameSource == .rayBan else { return }
-                self.frameSourceStatus = status
-            }
-            .store(in: &cancellables)
 
         // Forward AI Buds frames for SwiftUI reactivity
         aiBudsManager.$latestImage
@@ -225,15 +208,10 @@ class SessionViewModel: ObservableObject {
         speechManager.stopListening()
         speechManager.stopSpeaking()
         cameraManager.stop()
-        rayBanManager.stop()
         aiBudsManager.stop()
         bridge.disconnect()
         frameSourceStatus = .disconnected
         state = .disconnected
-    }
-
-    func connectGlasses() async {
-        await rayBanManager.register()
     }
 
     func connectAIBuds() {
@@ -244,10 +222,9 @@ class SessionViewModel: ObservableObject {
 
     private func switchFrameSource() {
         cameraManager.stop()
-        rayBanManager.stop()
         aiBudsManager.stop()
 
-        if activeFrameSource == .rayBan {
+        if activeFrameSource == .aiBuds {
             // Reconfigure audio session for Bluetooth, then route mic
             try? AudioSessionManager.shared.configureForVoiceChat()
             // Retry mic routing after DAT SDK has had time to set up streaming
@@ -273,9 +250,6 @@ class SessionViewModel: ObservableObject {
                 cameraManager.configure(frameInterval: config.videoFrameInterval, jpegQuality: config.videoJPEGQuality)
                 try cameraManager.start()
                 frameSourceStatus = .connected
-            case .rayBan:
-                rayBanManager.configure(frameInterval: config.videoFrameInterval, jpegQuality: config.videoJPEGQuality)
-                try rayBanManager.start()
             case .aiBuds:
                 aiBudsManager.configure(frameInterval: config.videoFrameInterval, jpegQuality: config.videoJPEGQuality)
                 try aiBudsManager.start()
@@ -371,9 +345,6 @@ class SessionViewModel: ObservableObject {
         case .iPhone:
             image = cameraManager.consumeFrame()
             source = "iphone"
-        case .rayBan:
-            image = rayBanManager.consumeFrame()
-            source = "rayban"
         case .aiBuds:
             image = aiBudsManager.consumeFrame()
             source = "aibuds"
