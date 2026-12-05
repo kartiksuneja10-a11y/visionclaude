@@ -20,7 +20,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Select Xcode 27.2 (matches AIBudsSDK's build toolchain: swiftlang-6.4.2.1.9)
+      - name: "Select Xcode 27.2 (matches AIBudsSDK's build toolchain, swiftlang-6.4.2.1.9)"
         run: |
           sudo xcode-select -s /Applications/Xcode_27.2.app
           xcodebuild -version
